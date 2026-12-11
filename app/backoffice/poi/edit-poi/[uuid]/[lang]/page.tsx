@@ -268,16 +268,6 @@ export default function EditPointOfInterestLang() {
       <div className="flex w-full flex-col items-center">
         <div className="fixed z-50 bottom-8 right-8">
           <div className="flex items-center gap-2">
-            <Button
-              onPress={() => {
-                const filteredImages = poiImagesMap?.filter(
-                  (image) => image.name !== "Imagen de test español 1"
-                );
-                setPoiImagesMap(filteredImages);
-              }}
-            >
-              xyz
-            </Button>
             <Chip variant="faded" size="md" className="px-2">
               <strong className="mr-1">Editando:</strong> {poi?.title}
             </Chip>

@@ -46,6 +46,7 @@ const INITIAL_VISIBLE_COLUMNS = [
 
 // Precio en centavos -> texto en USD (o la moneda indicada).
 const formatMoney = (priceCents: number, currency: string): string => {
+  if (!priceCents || priceCents <= 0) return "Gratis";
   const code = (currency || "usd").toUpperCase();
   const value = (priceCents ?? 0) / 100;
   try {

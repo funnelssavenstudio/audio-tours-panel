@@ -27,8 +27,6 @@ import { Poi, Translation } from "@/services/poi/getPois";
 import { deletePoi } from "@/services/poi/deletePoi";
 import DataTable from "@/app/components/DataTable";
 
-const POI_DELETE_ALLOWED_EMAIL = "carlos@walaa.com.co";
-
 const columns = [
   { uid: "title", name: "NOMBRE" },
   { uid: "language_code", name: "IDIOMAS" },
@@ -56,7 +54,9 @@ const PoiTable = ({
 }) => {
   const router = useRouter();
   const { data: session } = useSession();
-  const canDeletePoi = session?.user?.email === POI_DELETE_ALLOWED_EMAIL;
+  // El backoffice ya está restringido a rol administrador (withAuth), así que
+  // cualquier admin autenticado puede borrar POIs (hay modal de confirmación).
+  const canDeletePoi = !!session?.user;
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null);
   const [errorMsgDelete, setErrorMsgDelete] = useState<string | null>(null);
