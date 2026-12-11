@@ -33,4 +33,7 @@ export interface PayrollItem {
   status: PayrollItemStatus | string;
   paid_at: string | null;
   detail: string[];
+  // true = el guia tiene tours en el periodo pero no tenia tarifa vigente, asi
+  // que el monto quedo en 0. El panel lo marca para que no se pague de menos.
+  missing_rate?: boolean;
 }

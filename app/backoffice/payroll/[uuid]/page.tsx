@@ -89,14 +89,22 @@ export default function PayrollPeriodDetail() {
     }
   };
 
-  const onMarkPaid = async (itemUuid: string) => {
+  const onSetPaid = async (itemUuid: string, paid: boolean) => {
     if (!token) return;
     setPayingUuid(itemUuid);
     try {
-      const updated = await markItemPaid(token, itemUuid);
+      const updated = await markItemPaid(token, itemUuid, paid);
       setItems((prev) =>
         prev.map((item) => (item.uuid === itemUuid ? updated : item))
       );
+      // El estado del periodo puede cambiar (pasa a 'pagada' con el ultimo pago,
+      // o vuelve a 'calculada' al deshacer uno). Lo refrescamos del backend.
+      try {
+        const detail = await getPeriod(token, uuid);
+        setPeriod(detail.period);
+      } catch {
+        /* no bloquea la accion del item */
+      }
     } catch (error) {
       handleError(error);
     } finally {
@@ -127,17 +135,31 @@ export default function PayrollPeriodDetail() {
     });
   };
 
-  // Marcar pagado: acción de dinero irreversible desde el panel → confirmar.
+  // Marcar pagado: acción de dinero → confirmar. Se puede deshacer después.
   const requestMarkPaid = (item: PayrollItem) => {
     setConfirm({
       title: "Marcar como pagado",
       body: `Vas a registrar el pago de ${guideName(item.user_uuid)} por ${formatMoney(
         item.amount,
         item.currency
-      )}. Queda registrado y no se puede deshacer desde el panel. ¿Confirmás?`,
+      )}. Queda registrado (la transferencia real es aparte). ¿Confirmás?`,
       confirmLabel: "Marcar pagado",
       danger: false,
-      onConfirm: () => onMarkPaid(item.uuid),
+      onConfirm: () => onSetPaid(item.uuid, true),
+    });
+  };
+
+  // Deshacer un pago ya registrado: confirmar (es corregir un registro de dinero).
+  const requestUnpay = (item: PayrollItem) => {
+    setConfirm({
+      title: "Deshacer pago",
+      body: `Vas a marcar como NO pagado a ${guideName(item.user_uuid)} (${formatMoney(
+        item.amount,
+        item.currency
+      )}). Usalo solo si lo marcaste por error. ¿Confirmás?`,
+      confirmLabel: "Deshacer pago",
+      danger: true,
+      onConfirm: () => onSetPaid(item.uuid, false),
     });
   };
 
@@ -242,9 +264,25 @@ export default function PayrollPeriodDetail() {
                 <span className="text-small">{item.tours_count}</span>
               </TableCell>
               <TableCell>
-                <span className="text-small">
-                  {formatMoney(item.amount, item.currency)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-small">
+                    {formatMoney(item.amount, item.currency)}
+                  </span>
+                  {(item.missing_rate ||
+                    (item.amount === 0 && item.tours_count > 0)) && (
+                    <Chip
+                      color="warning"
+                      size="sm"
+                      variant="flat"
+                      startContent={
+                        <Icon icon="solar:danger-triangle-linear" width={14} />
+                      }
+                      title="El guía hizo tours pero no tiene tarifa configurada; cargá su tarifa y recalculá."
+                    >
+                      sin tarifa
+                    </Chip>
+                  )}
+                </div>
               </TableCell>
               <TableCell>
                 <Chip
@@ -257,11 +295,24 @@ export default function PayrollPeriodDetail() {
                 </Chip>
               </TableCell>
               <TableCell>
-                <div className="flex justify-center">
+                <div className="flex items-center justify-center gap-2">
                   {item.status === "paid" ? (
-                    <span className="text-tiny text-default-400">
-                      {item.paid_at ? `Pagado ${formatDate(item.paid_at)}` : "Pagado"}
-                    </span>
+                    <>
+                      <span className="text-tiny text-default-400">
+                        {item.paid_at
+                          ? `Pagado ${formatDate(item.paid_at)}`
+                          : "Pagado"}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="light"
+                        isLoading={payingUuid === item.uuid}
+                        isDisabled={payingUuid === item.uuid}
+                        onPress={() => requestUnpay(item)}
+                      >
+                        Deshacer
+                      </Button>
+                    </>
                   ) : (
                     <Button
                       size="sm"
