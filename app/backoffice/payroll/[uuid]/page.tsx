@@ -6,6 +6,11 @@ import { useSession } from "next-auth/react";
 import {
   Button,
   Chip,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
   Spinner,
   Table,
   TableBody,
@@ -43,6 +48,13 @@ export default function PayrollPeriodDetail() {
   const [isLoading, setLoading] = useState(false);
   const [isCalculating, setCalculating] = useState(false);
   const [payingUuid, setPayingUuid] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    danger: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   const load = useCallback(async () => {
     if (!token || !uuid) return;
@@ -90,6 +102,43 @@ export default function PayrollPeriodDetail() {
     } finally {
       setPayingUuid(null);
     }
+  };
+
+  const hasPaidItems = useMemo(
+    () => items.some((item) => item.status === "paid"),
+    [items]
+  );
+
+  // Recalcular: la primera vez calcula directo; si ya hay ítems (sobre todo
+  // pagados) pide confirmación para no pisar montos ya liquidados.
+  const requestCalculate = () => {
+    if (items.length === 0) {
+      onCalculate();
+      return;
+    }
+    setConfirm({
+      title: "Recalcular liquidación",
+      body: hasPaidItems
+        ? "⚠️ Hay guías que YA figuran como pagados en esta quincena. Recalcular puede cambiar sus montos o estado y quedar inconsistente con lo que ya se pagó. ¿Seguro que querés recalcular?"
+        : "Esto vuelve a calcular los montos de todos los guías de la quincena. ¿Continuar?",
+      confirmLabel: "Recalcular",
+      danger: hasPaidItems,
+      onConfirm: onCalculate,
+    });
+  };
+
+  // Marcar pagado: acción de dinero irreversible desde el panel → confirmar.
+  const requestMarkPaid = (item: PayrollItem) => {
+    setConfirm({
+      title: "Marcar como pagado",
+      body: `Vas a registrar el pago de ${guideName(item.user_uuid)} por ${formatMoney(
+        item.amount,
+        item.currency
+      )}. Queda registrado y no se puede deshacer desde el panel. ¿Confirmás?`,
+      confirmLabel: "Marcar pagado",
+      danger: false,
+      onConfirm: () => onMarkPaid(item.uuid),
+    });
   };
 
   // Total del periodo agrupado por moneda (los montos vienen en centavos).
@@ -149,7 +198,7 @@ export default function PayrollPeriodDetail() {
               <Icon icon="solar:calculator-minimalistic-linear" width={20} />
             )
           }
-          onPress={onCalculate}
+          onPress={requestCalculate}
         >
           {items.length > 0 ? "Recalcular" : "Calcular"}
         </Button>
@@ -225,7 +274,7 @@ export default function PayrollPeriodDetail() {
                           <Icon icon="solar:check-read-linear" width={16} />
                         )
                       }
-                      onPress={() => onMarkPaid(item.uuid)}
+                      onPress={() => requestMarkPaid(item)}
                     >
                       Marcar pagado
                     </Button>
@@ -247,6 +296,30 @@ export default function PayrollPeriodDetail() {
           ))}
         </div>
       )}
+
+      <Modal isOpen={confirm !== null} onClose={() => setConfirm(null)} size="md">
+        <ModalContent>
+          <ModalHeader>{confirm?.title}</ModalHeader>
+          <ModalBody>
+            <p className="text-small text-default-600">{confirm?.body}</p>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="light" onPress={() => setConfirm(null)}>
+              Cancelar
+            </Button>
+            <Button
+              color={confirm?.danger ? "danger" : "primary"}
+              onPress={() => {
+                const fn = confirm?.onConfirm;
+                setConfirm(null);
+                fn?.();
+              }}
+            >
+              {confirm?.confirmLabel ?? "Confirmar"}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

@@ -84,6 +84,21 @@ const PeriodsTable = ({
       setFormError("La fecha desde no puede ser posterior a la fecha hasta.");
       return;
     }
+    // Evitar quincenas superpuestas: un mismo tour contado en dos períodos = doble pago.
+    // Fechas en YYYY-MM-DD → comparación lexicográfica válida. Solapamiento inclusivo.
+    const overlap = (periods || []).find((p) => {
+      const pStart = (p.start_date || "").slice(0, 10);
+      const pEnd = (p.end_date || "").slice(0, 10);
+      return !!pStart && !!pEnd && startDate <= pEnd && endDate >= pStart;
+    });
+    if (overlap) {
+      setFormError(
+        `Se superpone con la quincena ${formatDate(overlap.start_date)} - ${formatDate(
+          overlap.end_date
+        )}. Ajustá las fechas para que no se pisen (evita doble pago).`
+      );
+      return;
+    }
 
     setIsSaving(true);
     try {

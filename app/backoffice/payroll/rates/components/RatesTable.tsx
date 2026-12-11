@@ -40,7 +40,13 @@ const INITIAL_VISIBLE_COLUMNS = [
 
 const CURRENCIES = ["usd", "ars"];
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Fecha de HOY en zona LOCAL (YYYY-MM-DD). No usar toISOString() (devuelve UTC):
+// de tarde/noche en AR/NY corría la fecha un día y la tarifa aplicaba mal.
+const today = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 interface RateForm {
   userUuid: string;
