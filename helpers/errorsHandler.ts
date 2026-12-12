@@ -39,14 +39,20 @@ export const useErrorHandler = () => {
           break;
         case "Internal server error":
           console.error("[client] Server error surfaced to user:", error);
-          openModal();
+          openModal({
+            title: "Error del servidor",
+            body: "El servidor tuvo un error interno. Probá de nuevo en un momento.",
+          });
           break;
         case "Error: email already exists.":
         case "email already exists":
           return "El correo ya esta registrado en nuestra base de datos";
         default:
           console.error("[client] Unhandled error:", error);
-          openModal();
+          openModal({
+            title: "Ocurrió un error",
+            body: message || "Hubo un error inesperado. Probá de nuevo.",
+          });
           break;
       }
     },

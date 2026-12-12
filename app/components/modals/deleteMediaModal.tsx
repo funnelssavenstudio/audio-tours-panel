@@ -45,7 +45,11 @@ export const DeleteMediaModal: React.FC<DeleteMediaModalProps> = ({
         if (!prevPoi || !type) return prevPoi;
         return {
           ...prevPoi,
-          [type]: prevPoi[type].filter((item) => item !== uuid),
+          // Los items de media son objetos ({uuid,...}), no strings: comparar
+          // por item.uuid (con fallback por si viniera como string plano).
+          [type]: prevPoi[type].filter(
+            (item) => (item?.uuid ?? item) !== uuid
+          ),
         };
       });
       setSucessMsgDelete("Archivo de media eliminado con éxito.");

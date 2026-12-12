@@ -17,12 +17,14 @@ const ModalComponent = () => {
         {(onClose) => (
           <>
             <ModalHeader>
-              <h5 className="text-lg">¡Ups! ha ocurrido un error</h5>
+              <h5 className="text-lg">
+                {modalContent?.title ?? "¡Ups! ha ocurrido un error"}
+              </h5>
             </ModalHeader>
             <ModalBody>
-              <p className="text-sm">
-                El servidor ha tenido un error inesperado, por favor intenta de
-                nuevo más tarde.
+              <p className="text-sm whitespace-pre-wrap">
+                {modalContent?.body ??
+                  "El servidor ha tenido un error inesperado, por favor intenta de nuevo más tarde."}
               </p>
             </ModalBody>
             <ModalFooter>

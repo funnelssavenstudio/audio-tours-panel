@@ -135,14 +135,10 @@ export function DataTable<T>({
 
   const pages = Math.ceil(filteredItems.length / rowsPerPage);
 
-  const items = useMemo(() => {
-    const start = (page - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    return filteredItems.slice(start, end);
-  }, [page, filteredItems, rowsPerPage]);
-
+  // Ordenar TODO el conjunto filtrado y recién después paginar; de lo contrario
+  // el "ordenar" solo reacomodaba los items de la página visible.
   const sortedItems = useMemo(() => {
-    return [...items].sort((a, b) => {
+    return [...filteredItems].sort((a, b) => {
       const first = sortValue(a, String(sortDescriptor.column));
       const second = sortValue(b, String(sortDescriptor.column));
       let cmp = 0;
@@ -155,7 +151,13 @@ export function DataTable<T>({
       }
       return sortDescriptor.direction === "descending" ? -cmp : cmp;
     });
-  }, [items, sortDescriptor, sortValue]);
+  }, [filteredItems, sortDescriptor, sortValue]);
+
+  const items = useMemo(() => {
+    const start = (page - 1) * rowsPerPage;
+    const end = start + rowsPerPage;
+    return sortedItems.slice(start, end);
+  }, [page, sortedItems, rowsPerPage]);
 
   const onRowsPerPageChange = useCallback(
     (e: ChangeEvent<HTMLSelectElement>) => {
@@ -341,7 +343,7 @@ export function DataTable<T>({
         emptyContent={emptyLabel}
         loadingContent={<Spinner />}
         isLoading={isLoading}
-        items={sortedItems}
+        items={items}
       >
         {(item) => (
           <TableRow key={getRowKey(item)}>

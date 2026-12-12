@@ -29,16 +29,17 @@ export default function ChatThreadDetail() {
   // Para hacer scroll al final cuando llegan mensajes nuevos.
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!token || !eventUuid) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const list = await getMessages(token, eventUuid);
       setMessages(list);
     } catch (error) {
-      handleError(error);
+      // En el refresco automatico no molestamos con el modal de error.
+      if (!silent) handleError(error);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, eventUuid]);
@@ -46,6 +47,13 @@ export default function ChatThreadDetail() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Refresco automatico: trae mensajes nuevos de turistas/guias sin recargar.
+  useEffect(() => {
+    if (!token || !eventUuid) return;
+    const id = setInterval(() => load(true), 10000);
+    return () => clearInterval(id);
+  }, [token, eventUuid, load]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -113,8 +121,16 @@ export default function ChatThreadDetail() {
                     </Chip>
                   </div>
                   <p className="whitespace-pre-wrap text-small">
-                    {message.original_text}
+                    {message.text || message.original_text}
                   </p>
+                  {message.original_language_code !== "es" &&
+                    message.original_text &&
+                    message.original_text !== message.text && (
+                      <p className="mt-1 whitespace-pre-wrap text-tiny italic opacity-70">
+                        Original ({message.original_language_code}):{" "}
+                        {message.original_text}
+                      </p>
+                    )}
                 </div>
                 <span className="mt-1 text-tiny text-default-400">
                   {formatDateTime(message.created_at)}

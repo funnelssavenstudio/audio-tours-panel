@@ -10,7 +10,7 @@ import React, {
 
 interface ModalContextProps {
   isOpen: boolean;
-  openModal: () => void;
+  openModal: (content?: ModalContent) => void;
   closeModal: () => void;
   modalContent: ModalContent | null;
 }
@@ -37,7 +37,8 @@ export const ModalProvider: FC<ModalProviderProps> = ({ children }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [modalContent, setModalContent] = useState<ModalContent | null>(null);
 
-  const openModal = useCallback(() => {
+  const openModal = useCallback((content?: ModalContent) => {
+    setModalContent(content ?? null);
     setIsOpen(true);
   }, []);
 

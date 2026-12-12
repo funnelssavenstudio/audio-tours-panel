@@ -4,8 +4,15 @@ import {
   Autocomplete,
   AutocompleteItem,
   Avatar,
+  Button,
   MenuTriggerAction,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
 } from "@heroui/react";
+import { useErrorHandler } from "@/helpers/errorsHandler";
 import { Icon } from "@iconify/react/dist/iconify.js";
 import { useFilter } from "@react-aria/i18n";
 import {
@@ -84,8 +91,15 @@ export default function ReOrderListTour<T extends ReorderFormValues>({
   tourLanguages = [],
 }: ReOrderListProps<T>) {
   const { data: session } = useSession();
+  const handleError = useErrorHandler();
   const [selectedTab, setSelectedTab] = useState<Tab | null>(null);
   const [touched, setTouched] = useState(false);
+  // Pedido de borrado pendiente de confirmacion (item + onChange del field).
+  const [pendingRemove, setPendingRemove] = useState<{
+    item: Tab;
+    fieldOnChange: any;
+  } | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
   const params = useParams();
   const languageCode =
     languageCodeProp ||
@@ -122,18 +136,26 @@ export default function ReOrderListTour<T extends ReorderFormValues>({
     });
   }, [tabs, setValue]);
 
-  const remove = async (item: Tab, fieldOnChange: any) => {
-    console.log("Intentando eliminar:", item);
+  // Confirma y elimina el checkpoint. Espera (await) la baja en el backend y
+  // SOLO saca el item de la lista si salio bien; si falla, no toca la UI y avisa.
+  const confirmRemove = async () => {
+    if (!pendingRemove) return;
     const token = session?.user?.accessToken;
     if (!token) return;
-    const removeCheckpoint = deleteCheckpoint(token, item.checkpoint_uuid!);
-    console.log("removeCheckpoint", removeCheckpoint);
-
-    const updatedTabs = removeItem(tabs, item);
-    console.log("Lista actualizada de tabs:", updatedTabs);
-    setTouched(false);
-    setTabs(updatedTabs);
-    fieldOnChange(updatedTabs);
+    const { item, fieldOnChange } = pendingRemove;
+    setIsRemoving(true);
+    try {
+      await deleteCheckpoint(token, item.checkpoint_uuid!);
+      const updatedTabs = removeItem(tabs, item);
+      setTouched(false);
+      setTabs(updatedTabs);
+      fieldOnChange(updatedTabs);
+      setPendingRemove(null);
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setIsRemoving(false);
+    }
   };
 
   const handleAutocompleteChange = (value: string) => {
@@ -373,7 +395,10 @@ export default function ReOrderListTour<T extends ReorderFormValues>({
                       isSelected={selectedTab === item}
                       onClick={() => setSelectedTab(item)}
                       onRemove={() => {
-                        remove(item, field.onChange);
+                        setPendingRemove({
+                          item,
+                          fieldOnChange: field.onChange,
+                        });
                       }}
                     />
                   </motion.div>
@@ -384,6 +409,43 @@ export default function ReOrderListTour<T extends ReorderFormValues>({
           );
         }}
       />
+
+      <Modal
+        isOpen={pendingRemove !== null}
+        onClose={() => !isRemoving && setPendingRemove(null)}
+        size="md"
+      >
+        <ModalContent>
+          <ModalHeader>¿Quitar este punto del tour?</ModalHeader>
+          <ModalBody>
+            <p className="text-small text-default-600">
+              Vas a quitar{" "}
+              <span className="font-medium">
+                {pendingRemove?.item.label}
+              </span>{" "}
+              de este tour. Se elimina del recorrido (su contenido del punto no
+              se borra). ¿Confirmás?
+            </p>
+          </ModalBody>
+          <ModalFooter>
+            <Button
+              variant="light"
+              isDisabled={isRemoving}
+              onPress={() => setPendingRemove(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              color="danger"
+              isLoading={isRemoving}
+              isDisabled={isRemoving}
+              onPress={confirmRemove}
+            >
+              Quitar del tour
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </>
   );
 }
